@@ -1,0 +1,215 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['ownerId', 'sku', 'name', 'category', 'priceCents', 'active', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'sku', 'name', 'category', 'priceCents', 'active', 'createdAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid &&
+        data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 64 && data.sku.matches('^[A-Z0-9\\-]+$') &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.priceCents is int && data.priceCents > 0 && data.priceCents <= 100000000 &&
+        data.active is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInventory(data) {
+      return data.keys().hasAll(['ownerId', 'productId', 'sku', 'availableQty', 'reservedQty', 'reorderThreshold', 'version', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'productId', 'sku', 'availableQty', 'reservedQty', 'reorderThreshold', 'version', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid &&
+        data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 && isValidId(data.productId) &&
+        data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 64 && data.sku.matches('^[A-Z0-9\\-]+$') &&
+        data.availableQty is int && data.availableQty >= 0 && data.availableQty <= 1000000 &&
+        data.reservedQty is int && data.reservedQty >= 0 && data.reservedQty <= 1000000 &&
+        data.reorderThreshold is int && data.reorderThreshold >= 0 && data.reorderThreshold <= 100000 &&
+        data.version is int && data.version >= 0 && data.version <= 1000000000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['ownerId', 'customerEmail', 'idempotencyKey', 'status', 'lockingMode', 'totalCents', 'itemCount', 'failureReason', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'customerEmail', 'idempotencyKey', 'status', 'lockingMode', 'totalCents', 'itemCount', 'failureReason', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid &&
+        data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 254 &&
+        data.idempotencyKey is string && data.idempotencyKey.size() >= 4 && data.idempotencyKey.size() <= 128 && data.idempotencyKey.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.status is string && data.status.size() >= 4 && data.status.size() <= 20 && data.status in ['PENDING', 'CONFIRMED', 'FAILED', 'CANCELLED'] &&
+        data.lockingMode is string && data.lockingMode.size() >= 8 && data.lockingMode.size() <= 32 && data.lockingMode in ['OPTIMISTIC', 'PESSIMISTIC_FOR_UPDATE'] &&
+        data.totalCents is int && data.totalCents >= 0 && data.totalCents <= 1000000000 &&
+        data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 500 &&
+        data.failureReason is string && data.failureReason.size() <= 280 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(data) {
+      return data.keys().hasAll(['ownerId', 'orderId', 'productId', 'sku', 'productName', 'quantity', 'unitPriceCents', 'lineTotalCents']) &&
+        data.keys().hasOnly(['ownerId', 'orderId', 'productId', 'sku', 'productName', 'quantity', 'unitPriceCents', 'lineTotalCents']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid &&
+        data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 128 && isValidId(data.orderId) &&
+        data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 && isValidId(data.productId) &&
+        data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 64 &&
+        data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160 &&
+        data.quantity is int && data.quantity >= 1 && data.quantity <= 100000 &&
+        data.unitPriceCents is int && data.unitPriceCents > 0 && data.unitPriceCents <= 100000000 &&
+        data.lineTotalCents is int && data.lineTotalCents == data.quantity * data.unitPriceCents;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['ownerId', 'orderId', 'amountCents', 'status', 'providerRef', 'failureCode', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'orderId', 'amountCents', 'status', 'providerRef', 'failureCode', 'createdAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid &&
+        data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 128 && isValidId(data.orderId) &&
+        data.amountCents is int && data.amountCents >= 0 && data.amountCents <= 1000000000 &&
+        data.status is string && data.status.size() >= 4 && data.status.size() <= 20 && data.status in ['AUTHORIZED', 'CAPTURED', 'FAILED', 'REFUNDED'] &&
+        data.providerRef is string && data.providerRef.size() >= 1 && data.providerRef.size() <= 128 &&
+        data.failureCode is string && data.failureCode.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidIdempotencyRecord(data) {
+      return data.keys().hasAll(['ownerId', 'idempotencyKey', 'orderId', 'requestHash', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'idempotencyKey', 'orderId', 'requestHash', 'status', 'createdAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid &&
+        data.idempotencyKey is string && data.idempotencyKey.size() >= 4 && data.idempotencyKey.size() <= 128 && data.idempotencyKey.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 128 && isValidId(data.orderId) &&
+        data.requestHash is string && data.requestHash.size() >= 4 && data.requestHash.size() <= 128 &&
+        data.status is string && data.status.size() >= 4 && data.status.size() <= 20 && data.status in ['CONFIRMED', 'FAILED'] &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email']);
+      allow delete: if false;
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(productId) && isSignedIn() && isValidProduct(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(productId) && isOwner(existing().ownerId) && isValidProduct(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().sku == existing().sku &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'priceCents', 'active']);
+      allow delete: if isValidId(productId) && isOwner(existing().ownerId);
+    }
+
+    match /inventory/{productId} {
+      allow get: if isValidId(productId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(productId) && isSignedIn() && isValidInventory(incoming()) &&
+        incoming().productId == productId &&
+        incoming().version == 0 &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/products/$(productId)) &&
+        getAfter(/databases/$(database)/documents/products/$(productId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(productId) && isOwner(existing().ownerId) && isValidInventory(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().productId == existing().productId &&
+        incoming().sku == existing().sku &&
+        incoming().version == existing().version + 1 &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['availableQty', 'reservedQty', 'reorderThreshold', 'version', 'updatedAt']);
+      allow delete: if isValidId(productId) && isOwner(existing().ownerId);
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(orderId) && isSignedIn() && isValidOrder(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isOwner(existing().ownerId) && isValidOrder(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().idempotencyKey == existing().idempotencyKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status == 'PENDING' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'failureReason', 'updatedAt']);
+      allow delete: if isValidId(orderId) && isOwner(existing().ownerId);
+
+      match /items/{itemId} {
+        allow get: if isValidId(orderId) && isValidId(itemId) && isOwner(existing().ownerId) &&
+          get(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid;
+        allow list: if isValidId(orderId) && isSignedIn() && resource.data.ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid;
+        allow create: if isValidId(orderId) && isValidId(itemId) && isSignedIn() && isValidOrderItem(incoming()) &&
+          incoming().orderId == orderId &&
+          existsAfter(/databases/$(database)/documents/orders/$(orderId)) &&
+          getAfter(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(orderId) && isValidId(itemId) && isOwner(existing().ownerId);
+      }
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(paymentId) && isSignedIn() && isValidPayment(incoming()) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId)) &&
+        getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(paymentId) && isOwner(existing().ownerId) && isValidPayment(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().orderId == existing().orderId &&
+        incoming().amountCents == existing().amountCents &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status in ['AUTHORIZED', 'CAPTURED'] &&
+        incoming().status == 'REFUNDED' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'failureCode']);
+      allow delete: if isValidId(paymentId) && isOwner(existing().ownerId);
+    }
+
+    match /idempotencyKeys/{keyDocId} {
+      allow get: if isValidId(keyDocId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(keyDocId) && isSignedIn() && isValidIdempotencyRecord(incoming()) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId)) &&
+        getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(keyDocId) && isOwner(existing().ownerId);
+    }
+  }
+}

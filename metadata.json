@@ -1,0 +1,6 @@
+{
+  "name": "LedgerLock — Transaction-Safe Order & Inventory System",
+  "description": "Production-grade transaction-safe order and inventory engineering workbench with Java 21, Spring Boot, PostgreSQL, Flyway, Testcontainers, Docker, and live ACID concurrency testing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

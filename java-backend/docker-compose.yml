@@ -1,0 +1,33 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ledgerlock-postgres
+    environment:
+      POSTGRES_DB: ledgerlock
+      POSTGRES_USER: ledgerlock
+      POSTGRES_PASSWORD: ledgerlock_dev_password
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledgerlock -d ledgerlock"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    build: .
+    container_name: ledgerlock-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ledgerlock
+      SPRING_DATASOURCE_USERNAME: ledgerlock
+      SPRING_DATASOURCE_PASSWORD: ledgerlock_dev_password
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
